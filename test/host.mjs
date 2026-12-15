@@ -198,6 +198,32 @@ function createHost(options = {}) {
   return { mem, bus, H: bus.handlers, T: bus._test, logs, proc };
 }
 
+test('configured notes outside cwd stay readable in desktop when the workspace registry owns them', () => {
+  const { mem, bus, H } = createHost();
+  const workspace = 'F:\\notes-home';
+  const dayRoot = workspace + '\\notes';
+  mem.putDir(workspace);
+  mem.putDir(dayRoot);
+  mem.putFile(dayRoot + '\\2026-12-15.md', '桌面笔记\n');
+  mem.putFile(CONFIG, JSON.stringify({ dayRoot, deleteMode: 'trash' }));
+  // Desktop cwd is the profile directory under HOME, not an ancestor of workspace.
+  const desktop = createHost({ mem });
+  desktop.proc.cwd = () => HOME + '\\profiles\\desktop';
+  assert.equal(bodyOf(H.read(Q(day('2026-12-15.md')))).error, 'out-of-root');
+  const ctx = { get(name) { return name === 'workspaceRegistry' ? { list: () => [{ path: workspace }] } : null; } };
+  desktop.bus.configure(ctx);
+  const note = bodyOf(desktop.H.read(Q(day('2026-12-15.md'))));
+  assert.equal(note.ok, true);
+  assert.equal(note.text, '桌面笔记\n');
+  const saved = bodyOf(desktop.H.save({ ...day('2026-12-15.md'), text: '保存成功\n', ifMtimeMs: note.mtimeMs }));
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  assert.equal(mem.readText(dayRoot + '\\2026-12-15.md'), '保存成功\n');
+  // Registry ownership does not make unrelated files or other roots allowed.
+  mem.putFile('F:\\private\\secret.md', 'private\n');
+  assert.equal(bodyOf(desktop.H.read(Q({ scope: 'day', abs: 'F:\\private\\secret.md' }))).error, 'out-of-root');
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: 'F:\\private' } })).error, 'root-out-of-scope');
+});
+
 const Q = (o) => new URLSearchParams(o);
 const bodyOf = (r) => r && r.body;
 const day = (rel) => ({ scope: 'day', rel });
