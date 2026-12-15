@@ -1,8 +1,16 @@
 {
   "name": "dsh-docknote",
   "version": "0.11.2",
-  "description": "随手记：在侧栏或小窗记录每日与会话笔记、待办和图片。DockNote: daily and per-session Markdown notes with tasks and images. 目标 / Target: DSH 0.3.0-rc.2（网页版与桌面版 / web and desktop）",
-  "private": true,
+  "description": "随手记：DeepSeek Harness 轻量级笔记插件，支持每日笔记、对话笔记、待办清单、图片粘贴、侧栏停靠与浮动小窗。DockNote: A lightweight note-taking plugin for DeepSeek Harness with daily notes, conversation notes, to-do lists, image pasting, sidebar docking and floating windows.",
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sailoumili/dsh-docknote.git"
+  },
+  "homepage": "https://github.com/sailoumili/dsh-docknote#readme",
+  "bugs": {
+    "url": "https://github.com/sailoumili/dsh-docknote/issues"
+  },
   "type": "module",
   "main": "./lib/index.js",
   "exports": {
@@ -44,13 +52,23 @@
     "floating-panel",
     "web",
     "desktop",
+    "productivity",
+    "sticky-notes",
+    "floating-window",
+    "task-list",
+    "sidebar-docking",
     "随手记",
     "笔记",
     "待办",
     "侧边栏",
     "小记",
     "便签",
-    "浮窗"
+    "浮窗",
+    "每日笔记",
+    "对话笔记",
+    "任务清单",
+    "笔记插件",
+    "轻量级笔记"
   ],
   "license": "MIT",
   "engines": {

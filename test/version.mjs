@@ -36,7 +36,11 @@ test('package and runtime versions are declared', () => {
   assert.ok(pkg.name.length > 0);
   assert.equal(pkg.version, '0.11.2');
   assert.equal(pkg.type, 'module');
-  assert.equal(pkg.private, true);
+  assert.equal(pkg.private, false);
+  assert.equal(pkg.repository.url, 'git+https://github.com/sailoumili/dsh-docknote.git');
+  assert.equal(pkg.homepage, 'https://github.com/sailoumili/dsh-docknote#readme');
+  assert.equal(pkg.bugs.url, 'https://github.com/sailoumili/dsh-docknote/issues');
+  assert.equal(new Set(pkg.keywords).size, pkg.keywords.length);
   assert.ok(pkg.dsh && pkg.dsh.bundle && typeof pkg.dsh.bundle.patch === 'string');
   assert.ok(pkg.dsh.client && pkg.dsh.client.platform === 'web');
   assert.equal(pkg.exports['./client'], './lib/client.js');

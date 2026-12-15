@@ -3315,6 +3315,20 @@ function officialFolderIcon() {
   return OFFICIAL_FOLDER_ICON;
 }
 
+function railEditIcon() {
+  const fallback = h('svg', {
+    width: 18, height: 18, viewBox: '0 0 16 16', fill: 'none',
+    stroke: 'currentColor', 'aria-hidden': true, focusable: false,
+  }, h('path', { vectorEffect: 'non-scaling-stroke',
+    d: 'M8.856 2.2H4.2a2 2 0 0 0-2 2v7.6a2 2 0 0 0 2 2h7.6a2 2 0 0 0 2-2V7.899M7.785 8.239l6.103-6.103' }));
+  try {
+    const Edit = ENV.require?.('@deepseek-ai/dsh-client-ui-primitives')?.IconEditOutlineRegular;
+    if (!Edit) return fallback;
+    const icon = h(Edit, { size: 18 });
+    return IconBoundary ? h(IconBoundary, { fallback }, icon) : icon;
+  } catch { return fallback; }
+}
+
 /** 「打开文件夹」按钮里那个图标：优先官方，取不到或渲染失败就退回自绘。 */
 function folderIcon(size) {
   const off = officialFolderIcon();
@@ -4185,8 +4199,9 @@ function ourTabId() {
 }
 
 function qnClosedFloat(pos, previous, mounted, rows) {
-  /* 只认本插件的官方卡片 kind（TAB_KIND = 'docknote'），别的同名卡片不算。 */
-  return pos === 'float' && !!previous && previous.kind === TAB_KIND && previous.sessionId === mounted &&
+  /* 关闭整栏标签和浮窗都回左下。收起右栏不会从清单移除标签。 */
+  return (pos === 'float' || pos === 'right-full') && !!previous && previous.kind === TAB_KIND &&
+    mounted != null && previous.sessionId === mounted &&
     Array.isArray(rows) && !rows.some(row => row && row.kind === TAB_KIND && row.sessionId === mounted);
 }
 
@@ -8773,7 +8788,6 @@ function LeftSlot(props) {
     if (position === 'left') return undefined;
     let stopped = false;
     let previous = null;
-    let wasFloating = false;
     const check = () => {
       if (stopped) return;
       const service = srService();
@@ -8781,20 +8795,18 @@ function LeftSlot(props) {
       const open = !!row;
       if (!open && previous && getPos() === position) {
         try {
-          const mounted = service.mounted?.getSnapshot ? service.mounted.getSnapshot() : previous.sessionId;
-          if (qnClosedFloat(wasFloating ? 'float' : position, previous, mounted, service.openTabs.getSnapshot())) {
+          const mounted = service.mounted?.getSnapshot?.();
+          if (qnClosedFloat(position, previous, mounted, service.openTabs.getSnapshot())) {
             previous = null;
             setPos('left');
             return;
           }
         } catch (err) { /* 服务切换中不猜测关闭 */ }
       }
-      if (row && previous?.tabId !== row.tabId) wasFloating = false;
-      if (row) previous = row;
+      previous = row;
       setTabOn(function (prev) { return prev === open ? prev : open });
       const id = open ? ourTabId() : null;
       const h2 = id ? tabHostOf(id) : null;
-      if (h2) wasFloating = h2 === 'float';
       setHost(function (prev) { return prev === h2 ? prev : h2 });
     };
     check();
@@ -8991,8 +9003,8 @@ function LeftSlot(props) {
      * 官方接口出处：`@deepseek-ai/dsh-client-ui-layout/lib/types/client/service.d.ts:39`（`ILayout.toggleSidebar`）。
      * 拿不到服务时**什么都不做**（不抛错、更不改位置）。
      */
-    return h(Fragment, null, anchor, h('button', {
-      className: 'qn-narrow', title: tr("narrow.title"),
+    return h(Fragment, null, anchor, h('div', { className: 'qn-rail-row' }, h('button', {
+      type: 'button', className: 'qn-narrow', title: tr("narrow.title"), 'aria-label': tr('narrow.title'),
       onClick: () => {
         try {
           const ctx = ENV.ctx;
@@ -9001,17 +9013,19 @@ function LeftSlot(props) {
           else diag('narrow', tr("diag.narrow.noApi"));
         } catch (e) { diag('narrow', tr('diag.narrow.threw', { detail: (e && e.message) || e })) }
       },
-    }, ICON.todo()));
+    }, railEditIcon())));
   }
   if (hidden && !ourTabOpen() && !grace) {
-    return h(Fragment, null, anchor, h('button', {
-      className: 'qn-narrow', title: tr("narrow.find"), 'aria-label': tr("narrow.find"),
+    const collapsed = props?.wide === false;
+    const findButton = h('button', {
+      type: 'button', className: 'qn-narrow', title: tr("narrow.find"), 'aria-label': tr("narrow.find"),
       onClick: () => {
         if (ourTabOpen()) return;
         setPos('left');
         if (props?.wide === false) ENV.ctx?.get?.('layout')?.toggleSidebar?.();
       },
-    }, ICON.todo()));
+    }, railEditIcon());
+    return h(Fragment, null, anchor, collapsed ? h('div', { className: 'qn-rail-row' }, findButton) : findButton);
   }
   if (hidden) return h(Fragment, null, anchor);
   return h(Fragment, null, anchor, h(NotePanel, {
@@ -9088,6 +9102,10 @@ const css = [
   '.qn-narrow{display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;',
   'border:0;border-radius:' + R_SM + ';background:transparent;color:' + TXT2 + ';cursor:pointer;' + FADE + '}',
   '.qn-narrow:hover{background:' + HOVER + ';color:var(--dsw-alias-label-primary);}',
+  /* Only wrap the shared footer while our collapsed entry is present. Other actions keep their own row. */
+  'div:has(>[data-slot="sidebar.footer.action"] .qn-rail-row){flex-wrap:wrap;width:56px;justify-content:center;}',
+  '.qn-rail-row{display:flex;order:-1;flex:0 0 100%;justify-content:center;align-items:center;height:48px;}',
+  '.qn-rail-row>.qn-narrow{width:36px;height:36px;border-radius:10px;color:var(--dsw-alias-label-primary);}',
 
   /* 顶栏：三列，中间那列真正居中；下面一条横线是布局分隔（官方标签条也是 28px 高） */
   '.qn-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:2px;flex:none;height:30px;touch-action:none;',
@@ -9415,7 +9433,7 @@ return {
     qnItemsUnits, qnTodoPrefixOf, qnSliceItemsMarkdown, qnSliceLineMarkdown,
     qnDeleteUnitsInLine, qnDeleteSelectionUnits, qnSelectedLines,
     /* 待办手柄命中、小窗关闭判断、位置对账、查找偏移、待办标记 */
-    qnGripHit, qnGripKind, qnClosedFloat, reconcileG, matchOffsets, rememberOffset, recordPending,
+    qnGripHit, qnGripKind, qnClosedTab: qnClosedFloat, qnClosedFloat, reconcileG, matchOffsets, rememberOffset, recordPending,
     /* 另存为的纯函数：目标文件名规整、重名时的对话框状态（不改原笔记状态） */
     saveAsRel, saveAsNameInput, saveAsConflictState, saveAsErrorState, saveAsDefaultName,
     /* 删除的纯函数：目标锁、流程、删除后清空现场 */

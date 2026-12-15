@@ -405,7 +405,7 @@ test('floating close/restore logic recognizes only the current official tab kind
   assert.equal(T.qnClosedFloat('float', row, 'a', [row]), false);
   assert.equal(T.qnClosedFloat('float', row, 'b', []), false);
   assert.equal(T.qnClosedFloat('float', null, 'a', []), false);
-  assert.equal(T.qnClosedFloat('right-full', row, 'a', []), false);
+  assert.equal(T.qnClosedTab('right-full', row, 'a', []), true);
   assert.equal(T.qnClosedFloat('float', row, 'a', null), false);
   const legacy = { kind: 'quicknote', sessionId: 'a' };
   assert.equal(T.qnClosedFloat('float', legacy, 'a', []), false);
@@ -605,6 +605,18 @@ test('pending-todo calendar marks follow day scope and file mtime', () => {
   assert.equal(recordPending('day', 'not-a-day.md', { text: '- [ ] x', mtimeMs: 1 }), false);
 });
 
+test('closing the DockNote tab returns left, unlike collapsing the sidebar or switching sessions', () => {
+  const { qnClosedTab } = loadClient()._test;
+  const row = { kind: tabKindOf(clientSrc), sessionId: 'a', tabId: 'note' };
+  const file = { kind: 'file', sessionId: 'a', tabId: 'readme' };
+  assert.equal(qnClosedTab('right-full', row, 'a', [file]), true);
+  assert.equal(qnClosedTab('right-full', row, 'a', [file, row]), false);
+  assert.equal(qnClosedTab('right-full', row, 'b', []), false);
+  assert.equal(qnClosedTab('right-full', row, undefined, []), false);
+  assert.equal(qnClosedTab('right-full', null, 'a', []), false);
+  assert.equal(qnClosedTab('right-bottom', row, 'a', []), false);
+});
+
 test('closed floating tab is detected only for the same session', () => {
   const T = loadClient()._test;
   assert.equal(typeof T.qnClosedFloat, 'function');
@@ -615,7 +627,7 @@ test('closed floating tab is detected only for the same session', () => {
   assert.equal(T.qnClosedFloat('float', row, 'a', [row]), false);
   assert.equal(T.qnClosedFloat('float', row, 'b', []), false);
   assert.equal(T.qnClosedFloat('float', null, 'a', []), false);
-  assert.equal(T.qnClosedFloat('right-full', row, 'a', []), false);
+  assert.equal(T.qnClosedTab('right-full', row, 'a', []), true);
   assert.equal(T.qnClosedFloat('float', row, 'a', null), false);
   const legacy = { kind: 'quicknote', sessionId: 'a' };
   assert.equal(T.qnClosedFloat('float', legacy, 'a', []), false);
