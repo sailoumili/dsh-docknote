@@ -8,9 +8,11 @@
  * absolute path and verifies that every target stays inside its root.
  *
  * lib/index.js evaluates this file with new Function and must receive
- * { version, handlers, teardown }.
+ * { version, handlers, teardown }. Optional host context supplies the live
+ * workspace registry so configured note folders work independently of cwd.
  */
 const VERSION = '0.2.6';
+let HOST_CONTEXT = null;
 
 const MAX_TEXT_BYTES = 16 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 24 * 1024 * 1024;
@@ -134,6 +136,18 @@ function allowedRootScopes() {
   const ws = guessWorkspaceRoot();
   if (ws) list.push(path.resolve(ws));
   if (str(DSH_HOME)) list.push(path.resolve(DSH_HOME));
+  try {
+    const registry = HOST_CONTEXT && typeof HOST_CONTEXT.get === 'function'
+      ? HOST_CONTEXT.get('workspaceRegistry') : null;
+    const workspaces = registry && typeof registry.list === 'function' ? registry.list() : [];
+    if (Array.isArray(workspaces)) {
+      for (const workspace of workspaces) {
+        if (workspace && typeof workspace.path === 'string' && path.isAbsolute(workspace.path)) {
+          list.push(path.resolve(workspace.path));
+        }
+      }
+    }
+  } catch (err) { }
   return list;
 }
 
@@ -1002,6 +1016,7 @@ const teardown = function () { };
 
 return {
   version: VERSION,
+  configure(context) { HOST_CONTEXT = context || null; },
   handlers,
   teardown,
   _test: {
