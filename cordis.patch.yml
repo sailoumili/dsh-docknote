@@ -1,0 +1,8 @@
+# dsh-docknote bundle patch layer — 插入插件入口行。
+# name 为包名，loader 解析包入口 lib/index.js（宿主半侧，负责文件读写与热加载通道）；
+# 浏览器半侧由 package.json 的 dsh.client 声明自动装配（无需在此声明）。
+- insert:
+    - id: dsh-docknote
+      name: 'dsh-docknote'
+      # 声明对 webServer 的依赖：HTTP 控制面路由挂载时 webServer 必须已就绪
+      inject: ['webServer']

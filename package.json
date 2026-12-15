@@ -1,0 +1,68 @@
+{
+  "name": "dsh-docknote",
+  "version": "0.11.2",
+  "description": "随手记：在侧栏或小窗记录每日与会话笔记、待办和图片。DockNote: daily and per-session Markdown notes with tasks and images. 目标 / Target: DSH 0.3.0-rc.2（网页版与桌面版 / web and desktop）",
+  "private": true,
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib/index.js",
+    "lib/client.js",
+    "hot-host.cjs",
+    "hot-client.cjs",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-docknote",
+    "docknote",
+    "deepseek-harness",
+    "cordis",
+    "quicknote",
+    "quick-note",
+    "notes",
+    "note-taking",
+    "markdown",
+    "todo",
+    "todo-list",
+    "daily-notes",
+    "session-notes",
+    "image-paste",
+    "sidebar",
+    "floating-panel",
+    "web",
+    "desktop",
+    "随手记",
+    "笔记",
+    "待办",
+    "侧边栏",
+    "小记",
+    "便签",
+    "浮窗"
+  ],
+  "license": "MIT",
+  "engines": {
+    "dsh": "0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [],
+      "platform": "web"
+    }
+  }
+}
