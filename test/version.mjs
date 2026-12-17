@@ -34,7 +34,8 @@ test('package and runtime versions are declared', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(typeof pkg.name, 'string');
   assert.ok(pkg.name.length > 0);
-  assert.equal(pkg.version, '0.11.3');
+  assert.equal(pkg.version, '0.11.4');
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.1');
   assert.equal(pkg.type, 'module');
   assert.equal(pkg.private, false);
   assert.equal(pkg.repository.url, 'git+https://github.com/sailoumili/dsh-docknote.git');
@@ -54,7 +55,7 @@ test('package and runtime versions are declared', () => {
 test('client runtime version is consistent and remains loadable', () => {
   const mod = load();
   assert.equal(typeof mod.version, 'string');
-  assert.match(mod.version, /^0\.11\.3(?:\+[A-Za-z0-9._-]+)?$/);
+  assert.match(mod.version, /^0\.11\.4(?:\+[A-Za-z0-9._-]+)?$/);
   assert.equal(typeof mod.Body, 'function');
   assert.equal(typeof mod.teardown, 'function');
   assert.equal(typeof mod.css, 'string');
@@ -115,6 +116,6 @@ test('save guards and read-only/filter protections are present in code', () => {
 
 test('legacy version module still parses and exports metadata', () => {
   const mod = load();
-  assert.equal(mod.version.split('+')[0], '0.11.3');
+  assert.equal(mod.version.split('+')[0], '0.11.4');
   assert.ok(typeof fileURLToPath(root) === 'string');
 });
