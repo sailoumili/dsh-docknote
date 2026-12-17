@@ -1,6 +1,6 @@
 {
   "name": "dsh-docknote",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "description": "随手记：DeepSeek Harness 轻量级笔记插件，支持每日笔记、对话笔记、待办清单、图片粘贴、侧栏停靠与浮动小窗。DockNote: A lightweight note-taking plugin for DeepSeek Harness with daily notes, conversation notes, to-do lists, image pasting, sidebar docking and floating windows.",
   "private": false,
   "repository": {
@@ -72,7 +72,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "dsh": "0.3.0-rc.2"
+    "dsh": ">=0.3.0-rc.1"
   },
   "dsh": {
     "bundle": {
