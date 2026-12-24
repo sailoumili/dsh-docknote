@@ -12,7 +12,7 @@
  *
  * 图片在编辑区里是行内的原子对象：光标能停在它前面或后面，退格一次就整块删掉。
  */
-const VERSION = '0.11.4';
+const VERSION = '0.11.5';
 
 /* ------------------------------------------------------------------ */
 /* 国际化                                                              */
@@ -66,8 +66,6 @@ const I18N = {
     "diag.dock.noPane": "找不到浮动面板的 paneId",
     "diag.dock.docked": "已停靠 {id}",
     "diag.dock.failed": "停靠失败：{detail}",
-    "diag.reconcile": "pos={pos} 官方卡片={tab}",
-    "diag.reconcile.noTab": "未打开",
     "diag.tabOpen.gaveUp": "尝试 {count} 次仍未打开，先回落显示（设置不变）",
     "diag.float.gaveUp": "尝试 {count} 次仍未提起小窗，先回落显示（设置不变）",
     "diag.pos.official": "官方显示",
@@ -109,7 +107,6 @@ const I18N = {
     "settings.fontSize": "字号",
     "settings.delete": "删除",
     "settings.trash": "回收站",
-    "settings.purge": "直接删除",
     "settings.shortcut": "快捷键",
     "settings.shortcutTip": "点击此处后按下组合键。光标位于某一行时按下该快捷键，可在待办与普通文字之间切换。",
     "settings.shortcutPlaceholder": "点击此处后按组合键",
@@ -119,7 +116,6 @@ const I18N = {
     "settings.trashRoot": "回收站目录",
     "settings.saving": "保存中",
     "settings.save": "保存",
-    "settings.close": "关闭",
     "settings.openFolder": "打开文件夹",
     "settings.openFolderTitle": "打开文件夹（{label}）",
     "settings.openFailedNet": "打开失败：无法连接宿主",
@@ -134,7 +130,6 @@ const I18N = {
     "settings.saveFailed": "保存失败：{error}",
     "find.placeholderFiltered": "查找可见行",
     "find.placeholder": "查找本篇",
-    "find.label": "查找本篇",
     "find.notFound": "未找到",
     "find.prev": "上一个 (Shift+Enter)",
     "find.next": "下一个 (Enter)",
@@ -184,7 +179,6 @@ const I18N = {
     "status.overwritten": "已以当前版本覆盖",
     "status.overwriteFailed": "覆盖失败，请重试",
     "status.savedAs": "已另存为 {name}",
-    "status.saveAsFailed": "另存失败，请重试",
     "status.saveAsExists": "另存失败：目标文件已存在",
     "status.saveAsError": "另存失败：{error}",
     "status.saveAsNet": "另存失败：无法连接宿主",
@@ -209,7 +203,6 @@ const I18N = {
     "bar.todoTip": "将光标所在行设为待办，再点一次取消（快捷键 {shortcut}）",
     "bar.shortcutUnset": "未设置",
     "bar.findTitle": "查找本篇 (Ctrl+F)",
-    "bar.findAria": "查找本篇",
     "bar.prevDay": "前一天",
     "bar.nextDay": "后一天",
     "bar.pickDate": "选日期",
@@ -346,8 +339,6 @@ const I18N = {
     "diag.dock.noPane": "Cannot find the floating paneId",
     "diag.dock.docked": "Docked {id}",
     "diag.dock.failed": "Dock failed: {detail}",
-    "diag.reconcile": "pos={pos} official tab={tab}",
-    "diag.reconcile.noTab": "not open",
     "diag.tabOpen.gaveUp": "Still not open after {count} attempts; falling back (setting unchanged)",
     "diag.float.gaveUp": "Could not float after {count} attempts; falling back (setting unchanged)",
     "diag.pos.official": "official display",
@@ -389,7 +380,6 @@ const I18N = {
     "settings.fontSize": "Font size",
     "settings.delete": "Deletion",
     "settings.trash": "Move to trash",
-    "settings.purge": "Delete permanently",
     "settings.shortcut": "Shortcut",
     "settings.shortcutTip": "Click here and press a key combination. With the caret on a line, it switches between a to-do and plain text.",
     "settings.shortcutPlaceholder": "Click here, then press a shortcut",
@@ -399,7 +389,6 @@ const I18N = {
     "settings.trashRoot": "Trash folder",
     "settings.saving": "Saving",
     "settings.save": "Save",
-    "settings.close": "Close",
     "settings.openFolder": "Open folder",
     "settings.openFolderTitle": "Open folder ({label})",
     "settings.openFailedNet": "Open failed: cannot reach the host",
@@ -414,7 +403,6 @@ const I18N = {
     "settings.saveFailed": "Save failed: {error}",
     "find.placeholderFiltered": "Find in visible lines",
     "find.placeholder": "Find in this note",
-    "find.label": "Find in this note",
     "find.notFound": "No matches",
     "find.prev": "Previous (Shift+Enter)",
     "find.next": "Next (Enter)",
@@ -464,7 +452,6 @@ const I18N = {
     "status.overwritten": "Overwrote with the current version",
     "status.overwriteFailed": "Overwrite failed; please try again",
     "status.savedAs": "Saved as {name}",
-    "status.saveAsFailed": "Save As failed; please try again",
     "status.saveAsExists": "Save As failed: the target file already exists",
     "status.saveAsError": "Save As failed: {error}",
     "status.saveAsNet": "Save As failed: cannot reach the host",
@@ -489,7 +476,6 @@ const I18N = {
     "bar.todoTip": "Turn the line at the caret into a to-do; click again to undo (shortcut: {shortcut})",
     "bar.shortcutUnset": "not set",
     "bar.findTitle": "Find in this note (Ctrl+F)",
-    "bar.findAria": "Find in this note",
     "bar.prevDay": "Previous day",
     "bar.nextDay": "Next day",
     "bar.pickDate": "Pick a date",
@@ -3665,10 +3651,6 @@ function fallbackRightRectOf(vw, leftCol) {
   const real = rightSurfaceRect();
   if (real) return real;
   return rightRectForZones(w0, vh, leftCol);
-}
-
-function fallbackRightRect() {
-  return fallbackRightRectOf(window.innerWidth || 1280, null);
 }
 
 /**

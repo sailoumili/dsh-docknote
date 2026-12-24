@@ -136,15 +136,38 @@ function allowedRootScopes() {
   const ws = guessWorkspaceRoot();
   if (ws) list.push(path.resolve(ws));
   if (str(DSH_HOME)) list.push(path.resolve(DSH_HOME));
+  // Each entry and registry lookup is isolated: one malformed workspace or
+  // throwing accessor must not drop the roots registered by the others.
+  const addScope = (value) => {
+    if (typeof value === 'string' && path.isAbsolute(value)) list.push(path.resolve(value));
+  };
   try {
     const registry = HOST_CONTEXT && typeof HOST_CONTEXT.get === 'function'
       ? HOST_CONTEXT.get('workspaceRegistry') : null;
     const workspaces = registry && typeof registry.list === 'function' ? registry.list() : [];
     if (Array.isArray(workspaces)) {
-      for (const workspace of workspaces) {
-        if (workspace && typeof workspace.path === 'string' && path.isAbsolute(workspace.path)) {
-          list.push(path.resolve(workspace.path));
-        }
+      for (let i = 0; i < workspaces.length; i++) {
+        try {
+          const workspace = workspaces[i];
+          if (!workspace) continue;
+          // Legacy workspaces carry their directory as a plain path string.
+          let legacy = '';
+          try { legacy = workspace.path; } catch (err) { legacy = ''; }
+          addScope(legacy);
+          // Current workspaces store an environment id and resolve it through
+          // the live registry; the mapping may be missing or throw.
+          let envId = '';
+          try { envId = workspace.defaultEnvironmentId; } catch (err) { envId = ''; }
+          if (typeof envId !== 'string' || !envId.trim()) continue;
+          let environments = null;
+          try { environments = registry.environments; } catch (err) { environments = null; }
+          let mainDirectory = null;
+          try { mainDirectory = environments && environments.mainDirectory; } catch (err) { mainDirectory = null; }
+          if (typeof mainDirectory !== 'function') continue;
+          let dir = null;
+          try { dir = mainDirectory.call(environments, envId); } catch (err) { dir = null; }
+          addScope(dir);
+        } catch (err) { }
       }
     }
   } catch (err) { }

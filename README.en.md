@@ -13,6 +13,10 @@ DockNote automatically saves your notes as local Markdown files, so you can view
 - **Paste screenshots.** Paste an image directly into a note and drag a corner to resize it. Click the image to preview it and use the mouse wheel to zoom.
 - **Choose where to write.** Drag the top bar to dock the note at the bottom of either sidebar or fill the right sidebar. Release it outside those three areas to open a floating window. You can also choose a position from the settings menu.
 
+## Compatibility
+
+Supports DSH 0.3.0-rc.1 and later on desktop and web.
+
 ## Installation
 
 **Web**
@@ -37,7 +41,7 @@ Enter `dsh-docknote` in the plugin manager to install it.
 
 ## Where are my notes stored?
 
-Daily notes go in `notes/` in your workspace. If DockNote can’t find the workspace, it uses `~/.dsh/quicknote/` instead. Within that folder, `sessions/` holds conversation notes and `.trash/` holds deleted notes. Pasted images go in an `images/` subfolder alongside the note they belong to.
+Daily notes go in `notes/` in your workspace. DockNote recognizes workspaces registered in DSH. If it can’t find the workspace, it uses `~/.dsh/quicknote/` instead. Within that folder, `sessions/` holds conversation notes and `.trash/` holds deleted notes. Pasted images go in an `images/` subfolder alongside the note they belong to.
 
 If you edit the same note in another editor and run into a save conflict, you can reload the file from disk, overwrite it with your current edits, or save a copy. Choose **Save as** to keep both versions.
 

@@ -11,7 +11,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
-const src = readFileSync(new URL('hot-client.cjs', root), 'utf8');
+// Normalize line endings: the source may be CRLF in the worktree on Windows,
+// while the boundary markers below are written with LF.
+const src = readFileSync(new URL('hot-client.cjs', root), 'utf8').replace(/\r\n/g, '\n');
 
 const react = {
   createElement: () => ({}),

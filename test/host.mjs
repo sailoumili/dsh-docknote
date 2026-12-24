@@ -224,6 +224,241 @@ test('configured notes outside cwd stay readable in desktop when the workspace r
   assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: 'F:\\private' } })).error, 'root-out-of-scope');
 });
 
+test('v3 workspace registry resolves notes through defaultEnvironmentId and mainDirectory', () => {
+  const { mem, bus, H } = createHost();
+  const workspace = 'F:\\notes-home';
+  const dayRoot = workspace + '\\notes';
+  mem.putDir(workspace);
+  mem.putDir(dayRoot);
+  mem.putFile(dayRoot + '\\2026-12-15.md', '新结构笔记\n');
+  mem.putFile(CONFIG, JSON.stringify({ dayRoot, deleteMode: 'trash' }));
+  const desktop = createHost({ mem });
+  desktop.proc.cwd = () => HOME + '\\profiles\\desktop';
+  assert.equal(bodyOf(desktop.H.read(Q(day('2026-12-15.md')))).error, 'out-of-root');
+  const calls = [];
+  const registry = {
+    list: () => [{ id: 'ws-notes', title: '笔记', defaultEnvironmentId: 'env-notes' }],
+    environments: {
+      mainDirectory(id) { calls.push(id); return id === 'env-notes' ? workspace : null; },
+    },
+  };
+  desktop.bus.configure({ get: (name) => name === 'workspaceRegistry' ? registry : null });
+  const note = bodyOf(desktop.H.read(Q(day('2026-12-15.md'))));
+  assert.equal(note.ok, true);
+  assert.equal(note.text, '新结构笔记\n');
+  assert.ok(calls.length > 0, 'mainDirectory must be consulted');
+  assert.equal(calls.every((id) => id === 'env-notes'), true, JSON.stringify(calls));
+  const saved = bodyOf(desktop.H.save({ ...day('2026-12-15.md'), text: '保存成功\n', ifMtimeMs: note.mtimeMs }));
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  assert.equal(mem.readText(dayRoot + '\\2026-12-15.md'), '保存成功\n');
+  assert.equal(calls.every((id) => id === 'env-notes'), true);
+  // The environment mapping only allows the directories it returns.
+  mem.putFile('F:\\private\\secret.md', 'private\n');
+  assert.equal(bodyOf(desktop.H.read(Q({ scope: 'day', abs: 'F:\\private\\secret.md' }))).error, 'out-of-root');
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: 'F:\\private' } })).error, 'root-out-of-scope');
+});
+
+test('mixed legacy path and v3 environment workspaces are both allowed', () => {
+  const { mem, bus, H } = createHost();
+  const legacy = 'F:\\notes-legacy';
+  const modern = 'F:\\notes-modern';
+  const dual = 'F:\\notes-dual';
+  for (const dir of [legacy, modern, dual]) {
+    mem.putDir(dir);
+    mem.putDir(dir + '\\notes');
+    mem.putFile(dir + '\\notes\\2026-12-15.md', dir + '\n');
+  }
+  mem.putFile('F:\\private\\notes\\2026-12-15.md', 'private\n');
+  const desktop = createHost({ mem });
+  desktop.proc.cwd = () => HOME + '\\profiles\\desktop';
+  const byEnv = { 'env-modern': modern, 'env-dual': dual };
+  const registry = {
+    list: () => [
+      { id: 'ws-legacy', path: legacy },
+      { id: 'ws-modern', defaultEnvironmentId: 'env-modern' },
+      { id: 'ws-dual', path: dual, defaultEnvironmentId: 'env-dual' },
+    ],
+    environments: { mainDirectory: (id) => (Object.prototype.hasOwnProperty.call(byEnv, id) ? byEnv[id] : null) },
+  };
+  desktop.bus.configure({ get: (name) => name === 'workspaceRegistry' ? registry : null });
+  const scopes = desktop.T.allowedRootScopes();
+  assert.equal(new Set(scopes).has(HOME), true, 'DSH_HOME stays allowed');
+  for (const dir of [legacy, modern, dual]) {
+    assert.equal(scopes.includes(dir), true, dir + ' should be an allowed root');
+    assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: dir + '\\notes' } })).ok, true, dir);
+    const note = bodyOf(desktop.H.read(Q(day('2026-12-15.md'))));
+    assert.equal(note.ok, true, dir);
+    assert.equal(note.text, dir + '\n');
+    assert.equal(bodyOf(desktop.H.save({ ...day('2026-12-15.md'), text: 'saved\n', ifMtimeMs: note.mtimeMs })).ok, true, dir);
+    assert.equal(mem.readText(dir + '\\notes\\2026-12-15.md'), 'saved\n');
+  }
+  // A dual-field workspace keeps its legacy directory even if the environment lookup fails.
+  const fallback = createHost({ mem });
+  fallback.proc.cwd = () => HOME + '\\profiles\\desktop';
+  fallback.bus.configure({
+    get: (name) => name === 'workspaceRegistry' ? {
+      list: () => [{ path: dual, defaultEnvironmentId: 'env-missing' }],
+      environments: { mainDirectory: () => { throw new Error('boom'); } },
+    } : null,
+  });
+  assert.equal(fallback.T.allowedRootScopes().includes(dual), true);
+  assert.equal(bodyOf(fallback.H.configSet({ config: { dayRoot: dual + '\\notes' } })).ok, true);
+  assert.equal(bodyOf(fallback.H.read(Q(day('2026-12-15.md')))).ok, true);
+  // Unregistered directories stay rejected for reads and for root configuration.
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: 'F:\\private\\notes' } })).error, 'root-out-of-scope');
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: 'F:\\private' } })).error, 'root-out-of-scope');
+  assert.equal(bodyOf(desktop.H.read(Q({ scope: 'day', abs: 'F:\\private\\notes\\2026-12-15.md' }))).error, 'out-of-root');
+  assert.equal(mem.readText('F:\\private\\notes\\2026-12-15.md'), 'private\n');
+});
+
+test('malformed workspace entries and mainDirectory results are skipped without dropping valid roots', () => {
+  const { mem, bus, H } = createHost();
+  const legacy = 'F:\\notes-legacy';
+  const legacyOnly = 'F:\\notes-legacy-env';
+  const modern = 'F:\\notes-modern';
+  for (const dir of [legacy, legacyOnly, modern]) {
+    mem.putDir(dir);
+    mem.putDir(dir + '\\notes');
+    mem.putFile(dir + '\\notes\\2026-12-15.md', dir + '\n');
+  }
+  const desktop = createHost({ mem });
+  desktop.proc.cwd = () => HOME + '\\profiles\\desktop';
+  // A throwing legacy accessor must not hide the valid environment id, and a
+  // throwing id accessor must not hide the valid legacy path.
+  const throwingPath = { get path() { throw new Error('boom'); }, defaultEnvironmentId: 'env-modern' };
+  const throwingEnv = { path: legacyOnly, get defaultEnvironmentId() { throw new Error('boom'); } };
+  const outcomes = {
+    'env-modern': () => modern,
+    'env-throws': () => { throw new Error('boom'); },
+    'env-number': () => 42,
+    'env-object': () => ({ path: 'F:\\evil' }),
+    'env-array': () => ['F:\\evil'],
+    'env-relative': () => 'notes',
+    'env-dotdot': () => '..\\evil',
+    'env-empty': () => '',
+    'env-null': () => null,
+  };
+  const registry = {
+    list: () => [
+      null, undefined, 'string-entry', 7,
+      { path: 'relative\\legacy' }, { path: 123 }, { path: legacy },
+      throwingPath, throwingEnv,
+      { path: legacy, defaultEnvironmentId: 'env-throws' },
+      ...Object.keys(outcomes).filter((id) => id !== 'env-modern').map((id) => ({ defaultEnvironmentId: id })),
+    ],
+    environments: { mainDirectory(id) { return outcomes[id](); } },
+  };
+  desktop.bus.configure({ get: (name) => name === 'workspaceRegistry' ? registry : null });
+  const scopes = desktop.T.allowedRootScopes();
+  assert.deepEqual([...new Set(scopes)].sort(), [HOME, legacy, legacyOnly, modern].sort());
+  assert.equal(scopes.every((s) => WIN.isAbsolute(s)), true, JSON.stringify(scopes));
+  for (const dir of [legacy, legacyOnly, modern]) {
+    assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: dir + '\\notes' } })).ok, true, dir);
+    const note = bodyOf(desktop.H.read(Q(day('2026-12-15.md'))));
+    assert.equal(note.ok, true, dir);
+    assert.equal(note.text, dir + '\n');
+  }
+  // Nothing derived from a rejected value becomes reachable.
+  mem.putFile('F:\\evil\\x.md', 'evil\n');
+  assert.equal(desktop.T.inAllowedScope('F:\\evil\\x.md'), false);
+  assert.equal(desktop.T.inAllowedScope(pathReal.resolve('notes')), false);
+  assert.equal(desktop.T.inAllowedScope('F:\\notes-modern-other\\x.md'), false);
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: 'F:\\evil' } })).error, 'root-out-of-scope');
+});
+
+test('broken registry plumbing keeps the cwd workspace and DSH_HOME roots', () => {
+  const { mem, bus, H } = createHost();
+  const legacy = 'F:\\notes-legacy';
+  const modern = 'F:\\notes-modern';
+  mem.putDir(legacy);
+  mem.putDir(legacy + '\\notes');
+  mem.putFile(legacy + '\\notes\\2026-12-15.md', 'legacy\n');
+  mem.putDir(modern);
+  mem.putDir(modern + '\\notes');
+  mem.putFile(modern + '\\notes\\2026-12-15.md', 'modern\n');
+  mem.putDir(HOME + '\\quicknote');
+  mem.putFile(HOME + '\\quicknote\\2026-12-15.md', 'home\n');
+  const desktop = createHost({ mem });
+  desktop.proc.cwd = () => HOME + '\\profiles\\desktop';
+  const setRegistry = (registry) => desktop.bus.configure({ get: (name) => name === 'workspaceRegistry' ? registry : null });
+  const scopesAreHomeOnly = () => assert.deepEqual(desktop.T.allowedRootScopes(), [HOME]);
+
+  setRegistry(null);
+  scopesAreHomeOnly();
+  setRegistry({});
+  scopesAreHomeOnly();
+  setRegistry({ list: () => { throw new Error('boom'); } });
+  scopesAreHomeOnly();
+  setRegistry({ list: 'not-a-function' });
+  scopesAreHomeOnly();
+  setRegistry({ list: () => 'not-an-array' });
+  scopesAreHomeOnly();
+  setRegistry({ list: () => [{ path: legacy }, { defaultEnvironmentId: 'env-modern' }] });
+  assert.deepEqual(desktop.T.allowedRootScopes(), [HOME, legacy]);
+  setRegistry({
+    list: () => [{ path: legacy }, { defaultEnvironmentId: 'env-modern' }],
+    environments: { mainDirectory: () => modern },
+  });
+  assert.deepEqual(desktop.T.allowedRootScopes(), [HOME, legacy, modern]);
+  setRegistry({
+    list: () => [{ path: legacy }, { defaultEnvironmentId: 'env-modern' }],
+    environments: { mainDirectory: 'not-a-function' },
+  });
+  assert.deepEqual(desktop.T.allowedRootScopes(), [HOME, legacy]);
+  const throwingEnvironments = { list: () => [{ path: legacy }, { defaultEnvironmentId: 'env-modern' }] };
+  Object.defineProperty(throwingEnvironments, 'environments', { get() { throw new Error('boom'); } });
+  setRegistry(throwingEnvironments);
+  assert.deepEqual(desktop.T.allowedRootScopes(), [HOME, legacy]);
+  setRegistry({
+    list: () => [{ path: legacy }, { defaultEnvironmentId: 'env-modern' }],
+    environments: Object.defineProperty({}, 'mainDirectory', { get() { throw new Error('boom'); } }),
+  });
+  assert.deepEqual(desktop.T.allowedRootScopes(), [HOME, legacy]);
+  // HOST_CONTEXT itself throwing is isolated too.
+  desktop.bus.configure({ get() { throw new Error('boom'); } });
+  scopesAreHomeOnly();
+
+  // With no registry at all, notes under DSH_HOME still work while a registered directory does not.
+  setRegistry(null);
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: HOME + '\\quicknote' } })).ok, true);
+  const homeNote = bodyOf(desktop.H.read(Q(day('2026-12-15.md'))));
+  assert.equal(homeNote.ok, true);
+  assert.equal(homeNote.text, 'home\n');
+  assert.equal(bodyOf(desktop.H.configSet({ config: { dayRoot: legacy + '\\notes' } })).error, 'root-out-of-scope');
+});
+
+test('v3 registry entries do not change the cwd workspace or DSH_HOME scope', () => {
+  const { mem, bus, H, T } = createHost();
+  const modern = 'F:\\notes-modern';
+  mem.putDir(modern);
+  mem.putDir(modern + '\\notes');
+  mem.putFile(modern + '\\notes\\2026-12-15.md', 'modern\n');
+  mem.putDir(HOME + '\\quicknote');
+  mem.putFile(HOME + '\\quicknote\\2026-12-15.md', 'home\n');
+  mem.putFile('F:\\private\\secret.md', 'private\n');
+  const registry = {
+    list: () => [{ id: 'ws-modern', defaultEnvironmentId: 'env-modern' }],
+    environments: { mainDirectory: (id) => (id === 'env-modern' ? modern : null) },
+  };
+  bus.configure({ get: (name) => name === 'workspaceRegistry' ? registry : null });
+  assert.deepEqual(T.allowedRootScopes(), [WS, HOME, modern]);
+  assert.equal(bodyOf(H.save({ ...day('2026-12-15.md'), text: 'cwd note\n', ifMtimeMs: 0 })).ok, true);
+  assert.equal(mem.readText(DAY + '\\2026-12-15.md'), 'cwd note\n');
+  assert.equal(bodyOf(H.configSet({ config: { dayRoot: HOME + '\\quicknote' } })).ok, true);
+  const homeNote = bodyOf(H.read(Q(day('2026-12-15.md'))));
+  assert.equal(homeNote.ok, true);
+  assert.equal(homeNote.text, 'home\n');
+  assert.equal(bodyOf(H.configSet({ config: { dayRoot: modern + '\\notes' } })).ok, true);
+  assert.equal(bodyOf(H.read(Q(day('2026-12-15.md')))).text, 'modern\n');
+  assert.equal(bodyOf(H.configSet({ config: { dayRoot: 'F:\\private' } })).error, 'root-out-of-scope');
+  assert.equal(bodyOf(H.read(Q({ scope: 'day', abs: 'F:\\private\\secret.md' }))).error, 'out-of-root');
+  // A broken registry must not remove the roots that come from cwd and DSH_HOME.
+  bus.configure({ get: () => ({ list: () => { throw new Error('boom'); } }) });
+  assert.deepEqual(T.allowedRootScopes(), [WS, HOME]);
+  assert.equal(bodyOf(H.configSet({ config: { dayRoot: DAY } })).ok, true);
+  assert.equal(bodyOf(H.read(Q(day('2026-12-15.md')))).ok, true);
+});
+
 const Q = (o) => new URLSearchParams(o);
 const bodyOf = (r) => r && r.body;
 const day = (rel) => ({ scope: 'day', rel });
